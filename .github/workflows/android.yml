@@ -2,9 +2,9 @@ name: Dhun Android CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "bug-fixes"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "bug-fixes"]
   workflow_dispatch:
 
 concurrency:
