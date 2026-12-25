@@ -69,6 +69,7 @@ import com.dhun.music.model.Folder
 import com.dhun.music.model.PlaybackInfo
 import com.dhun.music.model.Playlist
 import com.dhun.music.model.Song
+import com.dhun.music.playback.buildAlbumPlaybackQueue
 import com.dhun.music.ui.components.ArtworkView
 import com.dhun.music.ui.components.DhunEmptyState
 import com.dhun.music.ui.components.SongRowItem
@@ -119,6 +120,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedAlbumName by remember { mutableStateOf<String?>(null) }
     var sortOption by remember { mutableStateOf(SongSortOption.TITLE_ASC) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
 
@@ -207,7 +209,10 @@ fun LibraryScreen(
                 LibraryTab.entries.forEachIndexed { index, tab ->
                     Tab(
                         selected = selectedTabIndex == index,
-                        onClick = { selectedTabIndex = index },
+                        onClick = {
+                            selectedTabIndex = index
+                            if (tab != LibraryTab.ALBUMS) selectedAlbumName = null
+                        },
                         text = {
                             Text(
                                 text = stringResource(tab.titleRes),
@@ -344,20 +349,70 @@ fun LibraryScreen(
                             description = "Scanned audio albums will appear here."
                         )
                     } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 120.dp)
-                        ) {
-                            items(albums) { album ->
-                                AlbumItemRow(
-                                    album = album,
-                                    onClick = {
-                                        val albumSongs = allSongs.filter { it.album == album.name }
-                                        if (albumSongs.isNotEmpty()) {
-                                            onSongClick(albumSongs.first(), albumSongs)
-                                        }
-                                    }
+                        val selectedAlbum = albums.firstOrNull { it.name == selectedAlbumName }
+                        if (selectedAlbum == null) {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(bottom = 120.dp)
+                            ) {
+                                items(albums) { album ->
+                                    AlbumItemRow(
+                                        album = album,
+                                        onClick = { selectedAlbumName = album.name }
+                                    )
+                                }
+                            }
+                        } else {
+                            val albumSongs = allSongs.filter { it.album == selectedAlbum.name }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = "‹ Albums",
+                                    modifier = Modifier
+                                        .clickable { selectedAlbumName = null }
+                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                    color = DhunViolet,
+                                    fontWeight = FontWeight.SemiBold
                                 )
+                                Text(
+                                    text = selectedAlbum.name,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Text(
+                                    text = "${albumSongs.size} songs",
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DhunTextSecondary
+                                )
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(bottom = 120.dp)
+                                ) {
+                                    items(albumSongs, key = { it.id }) { song ->
+                                        SongRowItem(
+                                            song = song,
+                                            isPlaying = playbackInfo.isPlaying && song.id == playbackInfo.currentSong?.id,
+                                            isCurrentTrack = song.id == playbackInfo.currentSong?.id,
+                                            onClick = {
+                                                val queue = buildAlbumPlaybackQueue(
+                                                    albums = albums,
+                                                    allSongs = allSongs,
+                                                    selectedAlbumName = selectedAlbum.name,
+                                                    selectedSong = song
+                                                )
+                                                if (queue.isNotEmpty()) onSongClick(song, queue)
+                                            },
+                                            onToggleFavorite = { onToggleFavorite(song) },
+                                            onAddToQueue = { onAddToQueue(song) },
+                                            onPlayNext = { onPlayNext(song) },
+                                            onAddToPlaylist = { onAddToPlaylist(song) },
+                                            onShowDetails = { onShowDetails(song) },
+                                            onShare = { onShare(song) }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

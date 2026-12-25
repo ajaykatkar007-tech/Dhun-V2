@@ -412,7 +412,7 @@ class AudioPlaybackManager private constructor(private val appContext: Context) 
         DhunPlaybackService.stopService(appContext)
     }
 
-    private fun handleTrackCompletion() {
+    internal fun handleTrackCompletion() {
         val current = _playbackInfo.value
         when (current.repeatMode) {
             RepeatMode.ONE -> {
